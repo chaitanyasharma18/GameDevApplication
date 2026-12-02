@@ -1,13 +1,19 @@
+using TMPro;
 using UnityEngine;
 using UnityEngine.InputSystem;
 using UnityEngine.SceneManagement;
 
 // Handles game over: freezes the game, shows a message,
 // and reloads the scene when the player presses R.
-// Also counts the keys the player has collected.
+// Also counts the keys the player has collected, and lets the
+// player win by reaching the door once every key is collected.
 public class GameManager : MonoBehaviour
 {
+    // The Canvas text that shows the key count. Drag it in via the Inspector.
+    public TMP_Text keyCounterText;
+
     private bool isGameOver;
+    private bool hasWon;
     private int keysCollected;
     private int totalKeys;
 
@@ -15,19 +21,38 @@ public class GameManager : MonoBehaviour
     private void Start()
     {
         totalKeys = GameObject.FindGameObjectsWithTag("Key").Length;
+        UpdateKeyCounter();
     }
 
     // Other scripts call this when the player picks up a key.
     public void CollectKey()
     {
         keysCollected++;
+        UpdateKeyCounter();
+    }
+
+    // Writes the current count into the Canvas text.
+    private void UpdateKeyCounter()
+    {
+        keyCounterText.text = "Keys: " + keysCollected + " / " + totalKeys;
+    }
+
+    // Other scripts call this when the player touches the door.
+    // Only wins if every key has been collected; otherwise does nothing.
+    public void TryOpenDoor()
+    {
+        if (isGameOver || hasWon) return;
+        if (keysCollected < totalKeys) return;
+
+        hasWon = true;
+        Time.timeScale = 0f;
     }
 
     // Other scripts call this when the player loses.
     public void GameOver()
     {
-        // Ignore extra calls if we already lost.
-        if (isGameOver) return;
+        // Ignore extra calls if the game has already ended.
+        if (isGameOver || hasWon) return;
 
         isGameOver = true;
         // 0 = time stands still, so physics and movement stop.
@@ -37,7 +62,7 @@ public class GameManager : MonoBehaviour
     // Update still runs while time is frozen, so we can listen for R.
     private void Update()
     {
-        if (isGameOver && Keyboard.current != null && Keyboard.current.rKey.wasPressedThisFrame)
+        if ((isGameOver || hasWon) && Keyboard.current != null && Keyboard.current.rKey.wasPressedThisFrame)
         {
             Restart();
         }
@@ -50,20 +75,17 @@ public class GameManager : MonoBehaviour
         SceneManager.LoadScene(SceneManager.GetActiveScene().buildIndex);
     }
 
-    // Draws simple on-screen text without needing a Canvas.
+    // Draws the end-of-game message without needing a Canvas.
     private void OnGUI()
     {
-        // Key counter in the top-left corner, always visible.
-        GUIStyle counterStyle = new GUIStyle(GUI.skin.label) { fontSize = 32 };
-        GUI.Label(new Rect(20, 20, 400, 50), "Keys: " + keysCollected + " / " + totalKeys, counterStyle);
-
-        if (!isGameOver) return;
+        if (!isGameOver && !hasWon) return;
 
         GUIStyle style = new GUIStyle(GUI.skin.label)
         {
             fontSize = 48,
             alignment = TextAnchor.MiddleCenter
         };
-        GUI.Label(new Rect(0, 0, Screen.width, Screen.height), "GAME OVER\nPress R to restart", style);
+        string message = hasWon ? "YOU WIN!" : "GAME OVER";
+        GUI.Label(new Rect(0, 0, Screen.width, Screen.height), message + "\nPress R to restart", style);
     }
 }
